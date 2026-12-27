@@ -18,6 +18,23 @@ import org.json.JSONArray
  */
 data class Song(val id: String, val uri: Uri, val title: String, val tags: Tags, val page: String? = null)
 
+/** Each series' file prefix on golhaprogram.com's audio host, by its folder name on the site. */
+private val AUDIO_PREFIX = mapOf(
+    "golhaye-rangarang" to "GR",
+    "golhaye-tazeh" to "GT",
+    "golhaye-javidan" to "GJ",
+    "yek-shakhe-gol" to "YSG",
+    "golhaye-sahraee" to "GS",
+)
+
+/** A programme's MP3. Built here because the site asked us not to publish a list of direct links. */
+fun audioUrl(series: String, number: String) =
+    "https://music.golhaprogram.com/${AUDIO_PREFIX.getValue(series)}_$number.mp3"
+
+/** A programme's page on the site, marked so the site can count the visits that come from the app (it asked for this). */
+fun pageUrl(series: String, number: String) =
+    "https://golhaprogram.com/programs/$series/$number/?utm_source=radiogolha"
+
 /** Where the screen finds a song's web page, in its media item's extras. */
 const val EXTRA_PAGE = "page"
 
@@ -49,21 +66,23 @@ object SongLibrary {
     fun load(context: Context): List<Song> = files(context) + streams(context, "golhaprogram.json")
 
     /**
-     * Streams play only with an internet connection; they're never saved to the phone. In the list, "singer" and
+     * Streams need an internet connection, except those still in the player's cache (PlaybackService). In the list, "singer" and
      * "dastgah" are one name or a list of names.
      */
     private fun streams(context: Context, asset: String): List<Song> {
         val list = JSONArray(context.assets.open(asset).bufferedReader().use { it.readText() })
         return (0 until list.length()).map { i ->
             val s = list.getJSONObject(i)
-            val url = s.getString("url")
+            val series = s.getString("series")
+            val number = s.getString("number")
+            val url = audioUrl(series, number)
             fun names(name: String): List<String> = when (val value = s.opt(name)) {
                 is JSONArray -> (0 until value.length()).map { value.getString(it) }
                 is String -> listOf(value)
                 else -> emptyList()
             }.map { it.trim() }.filter { it.isNotEmpty() }
             fun text(name: String) = s.optString(name).takeIf { !s.isNull(name) && it.isNotBlank() }
-            Song(url, Uri.parse(url), s.getString("title"), Tags(names("singer"), names("dastgah"), text("program")), text("page"))
+            Song(url, Uri.parse(url), s.getString("title"), Tags(names("singer"), names("dastgah"), text("program")), pageUrl(series, number))
         }
     }
 

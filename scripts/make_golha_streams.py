@@ -2,10 +2,12 @@
 
 golhaprogram.com is a community site (source: github.com/golhaprogram/golhaprogram-website) that offers every
 programme as an MP3 to play or download. This reads the programme list from a checkout of that repository (the
-front matter of content/programs/<series>/<number>.md) and writes one stream per programme, with the names in
-Persian as the site gives them.
+front matter of content/programs/<series>/<number>.md) and writes one entry per programme, with the names in
+Persian as the site gives them. The site asked that the list hold no direct MP3 links, only each programme's series
+and number; the app builds the link when it needs it (SongLibrary.kt).
 
     python3 -I scripts/make_golha_streams.py <repo checkout> [--available urls.txt] > app/src/main/assets/golhaprogram.json
+    python3 -I scripts/make_golha_streams.py <repo checkout> --urls   # only the MP3 URLs, to check which exist
 
 --available: a file of URLs known to exist (one per line); programmes not in it are left out. The site lists a few
 programmes whose MP3 isn't on its server (yet).
@@ -69,6 +71,9 @@ def main():
         i = args.index("--available")
         available = set(open(args[i + 1]).read().split())
         del args[i:i + 2]
+    urls_only = "--urls" in args
+    if urls_only:
+        args.remove("--urls")
     root = os.path.join(args[0], "content", "programs")
     streams = []
     for folder, (prefix, program) in SERIES.items():
@@ -85,15 +90,20 @@ def main():
             url = f"{AUDIO_HOST}/{prefix}_{number}.mp3"
             if available is not None and url not in available:
                 continue
+            if urls_only:
+                print(url)
+                continue
             streams.append({
-                "url": url,
+                "series": folder,
+                "number": number,
                 "title": f"{program} {persian(fields.get('program_number') or number)}",
                 "singer": persian_names(fields.get("singers")),
                 "dastgah": persian_names(fields.get("dastgah"), leave_out=NOT_A_DASTGAH),
                 "program": program,
-                "page": f"https://golhaprogram.com/programs/{folder}/{number}/",
             })
-    streams.sort(key=lambda s: (s["program"], int("".join(c for c in s["url"].rsplit("_", 1)[-1] if c.isdigit()) or 0), s["url"]))
+    if urls_only:
+        return
+    streams.sort(key=lambda s: (s["program"], int("".join(c for c in s["number"] if c.isdigit()) or 0), s["number"]))
     json.dump(streams, sys.stdout, ensure_ascii=False, indent=1)
     print()
     print(f"{len(streams)} programmes", file=sys.stderr)

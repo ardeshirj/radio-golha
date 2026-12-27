@@ -44,8 +44,7 @@ golha-streams:    ## Rebuild the programme list from golhaprogram.com (checks ea
 	rm -rf $(GOLHA_SRC) && mkdir -p $(GOLHA_SRC)
 	curl -sL https://codeload.github.com/golhaprogram/golhaprogram-website/tar.gz/HEAD \
 	  | tar xz -C $(GOLHA_SRC) --strip-components=1 --exclude ".git*"
-	python3 -I scripts/make_golha_streams.py $(GOLHA_SRC) > build/golha-listed.json
-	python3 -I -c "import json; print('\n'.join(s['url'] for s in json.load(open('build/golha-listed.json'))))" \
+	python3 -I scripts/make_golha_streams.py $(GOLHA_SRC) --urls \
 	  | while read -r url; do \
 	      for try in 1 2 3; do \
 	        if [ "$$(curl -s -o /dev/null -I -w '%{http_code}' "$$url")" = 200 ]; then echo "$$url"; break; fi; \
