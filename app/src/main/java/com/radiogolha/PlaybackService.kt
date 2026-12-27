@@ -9,8 +9,12 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
@@ -19,6 +23,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import java.io.File
 
 /**
  * Owns the player and the radio's running order. Running as a media service is what keeps music going with the
@@ -37,6 +42,21 @@ class PlaybackService : MediaSessionService() {
         private const val KEY_QUEUE = "queue"
         private const val KEY_POSITION = "position"
         private const val KEY_STATION = "station"
+
+        /** About 20 programmes (25 MB each); the ones played longest ago make room for new ones. */
+        private const val CACHE_BYTES = 500L * 1024 * 1024
+        private var cache: SimpleCache? = null
+
+        /**
+         * Programmes already played, so playing one again doesn't load the site's server (it asked for this). In
+         * Android's cache folder, so the phone can clear it when short of space. One for the whole process, never
+         * released: only one may be open on a folder, and the service can come and go while the process lives.
+         */
+        private fun cache(context: Context): SimpleCache = cache ?: SimpleCache(
+            File(context.cacheDir, "programmes"),
+            LeastRecentlyUsedCacheEvictor(CACHE_BYTES),
+            StandaloneDatabaseProvider(context.applicationContext),
+        ).also { cache = it }
 
         fun savedStation(context: Context): Station =
             Station.fromKey(context.getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_STATION, null))
@@ -58,10 +78,14 @@ class PlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
-        // Name the app to the server it streams from (golhaprogram.com), rather than a generic Java client.
+        // Name the app to the server it streams from. golhaprogram.com counts our requests by "RadioGolha": keep it.
         val web = DefaultHttpDataSource.Factory().setUserAgent("RadioGolha/0.1 (personal Android app)")
+        val cached = CacheDataSource.Factory()
+            .setCache(cache(this))
+            .setUpstreamDataSourceFactory(web)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR) // e.g. a full phone: just stream
         player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, web)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, cached)))
             .setAudioAttributes(music, /* handleAudioFocus = */ true) // pause for calls and other apps
             .setHandleAudioBecomingNoisy(true)                        // pause when headphones come out
             .setWakeMode(C.WAKE_MODE_NETWORK)                         // keep CPU and Wi-Fi awake with the screen off

@@ -11,7 +11,7 @@ announcers are credited in full.
 
 The site's own text and data are CC BY-SA 4.0. That licence is the site's; it doesn't say who holds the rights
 to the recordings themselves, so the app only streams them for personal listening, the same way the site's own
-player does, and saves nothing.
+player does, keeping recently played ones in a size-limited cache to spare the site's server.
 
 ## Fonts and icon
 

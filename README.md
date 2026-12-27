@@ -22,8 +22,10 @@ programme after another, in random order and without repeats.
 - **A link to each programme's page** on golhaprogram.com, with its poems, players and announcer.
 - **Your own files too (optional).** Audio files in `Music/Golha/` on the phone join the stations through their
   tags (artist = singer, genre = dastgah, album = programme).
-- **Nothing is downloaded or tracked.** Programmes stream on demand; the app keeps only its own running order on
-  the phone.
+- **Light on the site's server.** Programmes stream on demand; the app keeps up to 500 MB of recently played ones
+  in its cache, so hearing one again doesn't fetch it again.
+- **No tracking in the app.** It keeps only its own running order on the phone. Links to golhaprogram.com carry
+  `utm_source=radiogolha`, so the site can count visits from the app.
 
 ## Where the programmes come from
 
